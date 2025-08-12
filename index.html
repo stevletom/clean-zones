@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <title>청소구역 지망 배정</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- React + ReactDOM + Babel (브라우저에서 JSX 변환) -->
+  <script src="https://unpkg.com/react@18/umd/react.development.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.development.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root { --border:#dcdfe3; --bg:#f6f7f9; --muted:#7a8391; }
+    * { box-sizing: border-box; }
+    body { margin:0; padding:24px; background:var(--bg); font-family: system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; color:#111; }
+    .wrap { max-width: 1080px; margin: 0 auto; }
+    .row { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    .card { background:#fff; border:1px solid #eef1f4; border-radius:16px; padding:16px; box-shadow:0 2px 10px rgba(0,0,0,.04); }
+    .btn { padding:8px 14px; border-radius:12px; border:1px solid var(--border); background:#fff; cursor:pointer; }
+    .btn.primary { background:#111; border-color:#111; color:#fff; }
+    .btn:disabled { opacity:.5; cursor:not-allowed; }
+    .tab { padding:10px 14px; border:1px solid var(--border); border-radius:12px; background:#fff; cursor:pointer; }
+    .tab.active { background:#fff; box-shadow:0 1px 6px rgba(0,0,0,.06); }
+    label { font-size:13px; color:#555; display:block; margin-top:6px; }
+    input, select { padding:8px 10px; border:1px solid var(--border); border-radius:10px; width:100%; }
+    table { width:100%; border-collapse:collapse; font-size:14px; }
+    th, td { padding:10px; border-top:1px solid #edf0f3; text-align:left; vertical-align:top; }
+    th { background:#f3f5f7; }
+    details summary { cursor:pointer; }
+    .muted { color:var(--muted); }
+    .grid2 { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .grid3 { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+    @media (max-width: 800px){ .grid2{grid-template-columns:1fr} .grid3{grid-template-columns:1fr} }
+    .section-head { background:#f3f5f7; padding:10px 12px; border-top-left-radius:16px; border-top-right-radius:16px; font-weight:600; display:flex; align-items:center; justify-content:space-between; }
+    .note { font-size:12px; color:#245; background:#f3f8ff; border:1px solid #cfe3ff; border-radius:8px; padding:8px; }
+    .danger { color:#7a0f19; background:#fff5f5; border-color:#f5c2c7; }
+    .mt-4 { margin-top:16px; } .mt-8 { margin-top:32px; } .mt-12 { margin-top:48px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- JSX 변환: data-presets 꼭 필요 -->
+  <script type="text/babel" data-presets="react,env">
+    const { useState, useMemo, useEffect } = React;
+
+    // ===== 데이터 =====
+    const ROSTER = [
+      { no: 1, name: "권문경" }, { no: 2, name: "김다안" }, { no: 3, name: "김채윤" },
+      { no: 4, name: "김혜준" }, { no: 5, name: "노혜윤" }, { no: 6, name: "박서영" },
+      { no: 7, name: "서지연" }, { no: 8, name: "손희원" }, { no: 9, name: "오지은" },
+      { no: 10, name: "윤소현" }, { no: 11, name: "이상미" }, { no: 12, name: "이지현" },
+      { no: 13, name: "이채현" }, { no: 14, name: "장수인" }, { no: 15, name: "장효은" },
+      { no: 16, name: "정지민" }, { no: 17, name: "정혜민" }, { no: 18, name: "최지우" },
+      { no: 19, name: "하서윤" }, { no: 20, name: "홍연서" }, { no: 21, name: "최민영" },
+    ];
+
+    const ZONES = [
+      { id: 1, label: "특별구역 1" }, { id: 2, label: "특별구역 2" }, { id: 3, label: "특별구역 3" },
+      { id: 4, label: "특별구역 4" }, { id: 5, label: "특별구역 5" },
+      { id: 6, label: "의자 올리기 / 내리기 1" }, { id: 7, label: "의자 올리기 / 내리기 2" },
+      { id: 8, label: "교실을 쓸기 1" }, { id: 9, label: "교실을 쓸기 2" }, { id: 10, label: "교실을 쓸기 3" },
+      { id: 11, label: "교실을 밀대로 닦기 1" }, { id: 12, label: "교실을 밀대로 닦기 2" }, { id: 13, label: "교실을 밀대로 닦기 3" },
+      { id: 14, label: "휴지통 비우기" }, { id: 15, label: "분리 수거" },
+      { id: 16, label: "복도 쓸기" }, { id: 17, label: "복도 밀대로 닦기" },
+      { id: 18, label: "창틀 먼지 청소 · 사물함 위 정리" },
+      { id: 19, label: "월요일 ~ 수요일 칠판" }, { id: 20, label: "목요일 ~ 금요일 칠판" },
+      { id: 21, label: "전달 담당" },
+    ];
+
+    // ===== 설정/스토리지 =====
+    const ADMIN_PIN = "1234";
+    const LS_SUBMIT = "clean_assign_submissions_v1";
+    const LS_RESULTS = "clean_assign_results_v1";
+    const LS_SETTINGS = "clean_assign_settings_v1";
+    const defaultSettings = { deadlineISO: "", lockAfterSubmit: false };
+
+    // ===== 유틸 =====
+    function toCSV(rows) {
+      return rows.map(function (r) {
+        return r.map(function (c) {
+          var s = String(c == null ? "" : c);
+          // 줄바꿈/따옴표 안전 처리: 정규식은 한 줄로!
+          return /[",\n]/.test(s) ? "\"" + s.replace(/"/g, '""') + "\"" : s;
+        }).join(",");
+      }).join("\n");
+    }
+    function downloadCSV(filename, csv) {
+      var blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+    }
+    function shuffle(arr) {
+      var a = arr.slice();
+      for (var i = a.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var tmp = a[i]; a[i] = a[j]; a[j] = tmp;
+      }
+      return a;
+    }
+    function labelOf(zoneId) {
+      var z = ZONES.find(function (x) { return x.id === Number(zoneId); });
+      return z ? z.label : "";
+    }
+    function getSettings() {
+      var s = JSON.parse(localStorage.getItem(LS_SETTINGS) || "null");
+      var out = {};
+      for (var k in defaultSettings) out[k] = defaultSettings[k];
+      if (s) for (var kk in s) out[kk] = s[kk];
+      return out;
+    }
+
+    // ===== 학생 제출 =====
+    function StudentView(props) {
+      var settings = props.settings;
+      var _useState = React.useState(""), no = _useState[0], setNo = _useState[1];
+      var _useState2 = React.useState(""), name = _useState2[0], setName = _useState2[1];
+      var _useState3 = React.useState(""), p1 = _useState3[0], setP1 = _useState3[1];
+      var _useState4 = React.useState(""), p2 = _useState4[0], setP2 = _useState4[1];
+      var _useState5 = React.useState(""), p3 = _useState5[0], setP3 = _useState5[1];
+      var _useState6 = React.useState(Date.now()), now = _useState6[0], setNow = _useState6[1];
+
+      React.useEffect(function () {
+        var t = setInterval(function () { setNow(Date.now()); }, 1000);
+        return function () { clearInterval(t); };
+      }, []);
+
+      var deadlineMs = React.useMemo(function () {
+        return settings.deadlineISO ? new Date(settings.deadlineISO).getTime() : null;
+      }, [settings.deadlineISO]);
+      var isClosed = React.useMemo(function () {
+        return deadlineMs ? now >= deadlineMs : false;
+      }, [deadlineMs, now]);
+
+      var expectedName = React.useMemo(function () {
+        if (!no) return "";
+        var s = ROSTER.find(function (r) { return r.no === Number(no); });
+        return s ? s.name : "";
+      }, [no]);
+
+      var nameOk = React.useMemo(function () {
+        if (!no || !name.trim()) return true;
+        return expectedName && expectedName === name.trim();
+      }, [no, name, expectedName]);
+
+      var distinctChoices = React.useMemo(function () {
+        if (!p1 || !p2 || !p3) return true;
+        return (new Set([p1, p2, p3])).size === 3;
+      }, [p1, p2, p3]);
+
+      var mine = React.useMemo(function () {
+        if (!no) return null;
+        var saved = JSON.parse(localStorage.getItem(LS_SUBMIT) || "{}");
+        return saved[String(no)] || null;
+      }, [no]);
+
+      var lockedByPolicy = React.useMemo(function () {
+        return settings.lockAfterSubmit && !!mine;
+      }, [settings.lockAfterSubmit, mine]);
+
+      var canSubmit = React.useMemo(function () {
+        return Boolean(no && name.trim() && p1 && p2 && p3 && nameOk && distinctChoices && !isClosed && !lockedByPolicy);
+      }, [no, name, p1, p2, p3, nameOk, distinctChoices, isClosed, lockedByPolicy]);
+
+      function loadMine() {
+        if (!no) return;
+        var saved = JSON.parse(localStorage.getItem(LS_SUBMIT) || "{}");
+        var m = saved[String(no)];
+        if (m) { setName(m.name || ""); setP1(m.p1 || ""); setP2(m.p2 || ""); setP3(m.p3 || ""); }
+      }
+      function submit() {
+        if (!canSubmit) return;
+        var saved = JSON.parse(localStorage.getItem(LS_SUBMIT) || "{}");
+        saved[String(no)] = { name: name.trim(), p1: Number(p1), p2: Number(p2), p3: Number(p3), ts: Date.now() };
+        localStorage.setItem(LS_SUBMIT, JSON.stringify(saved));
+        alert(settings.lockAfterSubmit ? "제출되었습니다. (정책상 제출 후 수정이 불가합니다)" : "제출되었습니다. (필요 시 마감 전까지 수정 가능)");
+      }
+
+      var remainStr = React.useMemo(function () {
+        if (!deadlineMs) return null;
+        var diff = deadlineMs - now; if (diff <= 0) return "마감되었습니다";
+        var d = Math.floor(diff / 86400000);
+        var h = Math.floor((diff % 86400000) / 3600000);
+        var m = Math.floor((diff % 3600000) / 60000);
+        var s = Math.floor((diff % 60000) / 1000);
+        return (d ? d + "일 " : "") + h + "시간 " + m + "분 " + s + "초 남음";
+      }, [deadlineMs, now]);
+
+      return (
+        <div className="card">
+          <h2 style={{margin:"4px 0 8px"}}>학생 제출</h2>
+          <div className="muted">번호·이름을 정확히 입력하고 1·2·3지망(구역 번호)을 선택하세요.</div>
+
+          {settings.lockAfterSubmit ? (
+            <div className="note mt-4">제출 후 수정 불가 정책이 적용됩니다.</div>
+          ) : null}
+
+          {deadlineMs ? (
+            <div className={"note mt-4 " + (isClosed ? "danger" : "")}>
+              마감시간: {new Date(deadlineMs).toLocaleString()} · {remainStr}
+            </div>
+          ) : null}
+
+          <div className="grid2" style={{marginTop:12}}>
+            <div>
+              <label>번호 (1~21)</label>
+              <input type="number" value={no} min="1" max="21" placeholder="예: 7"
+                     onBlur={loadMine}
+                     onChange={function(e){ setNo(e.target.value ? Number(e.target.value) : ""); }}
+                     disabled={isClosed || lockedByPolicy} />
+              {no ? (<div className="muted">명렬 이름: <b>{expectedName || "-"}</b></div>) : null}
+            </div>
+            <div>
+              <label>이름 (명렬과 동일)</label>
+              <input value={name} onChange={function(e){ setName(e.target.value); }} disabled={isClosed || lockedByPolicy} />
+              {!nameOk ? (<div style={{color:"#c00", fontSize:12, marginTop:4}}>번호와 이름을 확인하세요</div>) : null}
+              {lockedByPolicy ? (<div style={{color:"#666", fontSize:12, marginTop:4}}>이미 제출되었습니다. (수정 불가)</div>) : null}
+            </div>
+          </div>
+
+          <div className="grid3" style={{marginTop:12}}>
+            {[{label:"1지망", v:p1, set:setP1}, {label:"2지망", v:p2, set:setP2}, {label:"3지망", v:p3, set:setP3}].map(function(o){
+              return (
+                <div key={o.label}>
+                  <label>{o.label} (구역 번호)</label>
+                  <select value={o.v} onChange={function(e){ o.set(e.target.value ? Number(e.target.value) : ""); }} disabled={isClosed || lockedByPolicy}>
+                    <option value="">선택</option>
+                    {ZONES.map(function(z){ return <option key={z.id} value={z.id}>{z.id}. {z.label}</option>; })}
+                  </select>
+                </div>
+              );
+            })}
+          </div>
+
+          {!distinctChoices ? (<div style={{color:"#c00", fontSize:12, marginTop:6}}>1·2·3지망은 서로 달라야 합니다.</div>) : null}
+
+          <div className="row mt-4">
+            <button className="btn primary" onClick={submit} disabled={!canSubmit}>제출하기</button>
+            <button className="btn" onClick={function(){ setNo(""); setName(""); setP1(""); setP2(""); setP3(""); }} disabled={isClosed || lockedByPolicy}>초기화</button>
+          </div>
+
+          <details className="mt-4">
+            <summary>구역 번호 안내</summary>
+            <ul>
+              {ZONES.map(function(z){ return <li key={z.id}><b>{z.id}.</b> {z.label}</li>; })}
+            </ul>
+          </details>
+        </div>
+      );
+    }
+
+    // ===== 관리자 =====
+    function AdminView(props) {
+      var settings = props.settings, setSettings = props.setSettings;
+      var _useState = React.useState(""), pin = _useState[0], setPin = _useState[1];
+      var _useState2 = React.useState(false), authed = _useState2[0], setAuthed = _useState2[1];
+      var _useState3 = React.useState({}), submissions = _useState3[0], setSubmissions = _useState3[1];
+      var _useState4 = React.useState(null), results = _useState4[0], setResults = _useState4[1];
+
+      React.useEffect(function(){
+        if (!authed) return;
+        var saved = JSON.parse(localStorage.getItem(LS_SUBMIT) || "{}");
+        setSubmissions(saved);
+        var res = JSON.parse(localStorage.getItem(LS_RESULTS) || "null");
+        setResults(res);
+      }, [authed]);
+
+      var doneNos = React.useMemo(function(){
+        return Object.keys(submissions).map(function(k){ return Number(k); }).sort(function(a,b){ return a-b; });
+      }, [submissions]);
+      var missingNos = React.useMemo(function(){
+        return ROSTER.map(function(r){ return r.no; }).filter(function(no){ return doneNos.indexOf(no) === -1; });
+      }, [doneNos]);
+
+      function reload(){ var saved = JSON.parse(localStorage.getItem(LS_SUBMIT) || "{}"); setSubmissions(saved); }
+      function clearAll(){
+        if (!confirm("정말 초기화할까요? (모든 제출/결과 삭제)")) return;
+        localStorage.removeItem(LS_SUBMIT);
+        localStorage.removeItem(LS_RESULTS);
+        setSubmissions({}); setResults(null);
+      }
+      function runAssignment(){
+        if (missingNos.length > 0) { alert("아직 미제출자가 있습니다."); return; }
+        var order = shuffle(ROSTER.map(function(r){ return r.no; }));
+        var caps = {}; ZONES.forEach(function(z){ caps[z.id] = 1; });
+        var used = {}; Object.keys(caps).forEach(function(k){ used[Number(k)] = 0; });
+        var prefMap = new Map();
+        ROSTER.forEach(function(r){
+          var s = submissions[String(r.no)];
+          prefMap.set(r.no, s ? [Number(s.p1), Number(s.p2), Number(s.p3)] : []);
+        });
+        var byStudent = {};
+        for (var i=0;i<order.length;i++){
+          var no = order[i];
+          var prefs = prefMap.get(no) || [];
+          var placed = false;
+          for (var j=0;j<prefs.length;j++){
+            var z = prefs[j];
+            if (caps[z] !== undefined && used[z] < caps[z]) {
+              byStudent[no] = z; used[z]++; placed = true; break;
+            }
+          }
+          if (!placed) {
+            var available = ZONES.map(function(z){return z.id;}).filter(function(z){ return used[z] < caps[z]; });
+            if (available.length) {
+              var pick = available[Math.floor(Math.random() * available.length)];
+              byStudent[no] = pick; used[pick]++;
+            }
+          }
+        }
+        var byZone = {};
+        Object.keys(byStudent).forEach(function(sno){
+          var zid = byStudent[sno];
+          byZone[Number(zid)] = Number(sno);
+        });
+        var out = { byStudent: byStudent, byZone: byZone, time: new Date().toISOString() };
+        localStorage.setItem(LS_RESULTS, JSON.stringify(out)); setResults(out);
+        alert("배정이 완료되었습니다.");
+      }
+      function exportZoneCSV(){
+        if (!results) return;
+        var rows = [["구역 번호","구역명","배정 학생번호","학생 이름"]];
+        ZONES.forEach(function(z){
+          var sno = results.byZone[z.id];
+          var found = ROSTER.find(function(r){ return r.no === sno; });
+          var name = found ? found.name : "";
+          rows.push([z.id, z.label, sno == null ? "" : sno, name]);
+        });
+        downloadCSV("구역별_배정.csv", toCSV(rows));
+      }
+      function exportStudentCSV(){
+        if (!results) return;
+        var rows = [["학생번호","이름","배정 구역","구역명"]];
+        ROSTER.forEach(function(r){
+          var zid = results.byStudent[r.no];
+          var z = ZONES.find(function(zz){ return zz.id === zid; });
+          rows.push([r.no, r.name, zid == null ? "" : zid, z ? z.label : ""]);
+        });
+        downloadCSV("학생별_배정.csv", toCSV(rows));
+      }
+
+      if (!authed) {
+        return (
+          <div className="card" style={{maxWidth:420, margin:"0 auto"}}>
+            <h2>관리자 로그인</h2>
+            <div className="muted">관리자 전용 페이지입니다.</div>
+            <label>관리자 암호</label>
+            <input type="password" value={pin} onChange={function(e){ setPin(e.target.value); }} />
+            <div className="row mt-4">
+              <button className="btn primary" onClick={function(){ setAuthed(pin === ADMIN_PIN); }}>로그인</button>
+            </div>
+            <div className="muted mt-4">기본 암호: 1234 (코드 상단에서 변경)</div>
+          </div>
+        );
+      }
+
+      return (
+        <div className="card">
+          <div className="row" style={{justifyContent:"space-between"}}>
+            <h2>관리자 대시보드</h2>
+            <div className="row">
+              <button className="btn" onClick={reload}>새로고침</button>
+              <button className="btn" onClick={clearAll}>전체 초기화</button>
+            </div>
+          </div>
+
+          <div className="card" style={{marginTop:12, padding:0}}>
+            <div className="section-head"><span>환경 설정</span></div>
+            <div className="grid2" style={{padding:12}}>
+              <div>
+                <label>마감시간 (datetime-local)</label>
+                <input
+                  type="datetime-local"
+                  value={settings.deadlineISO ? new Date(settings.deadlineISO).toISOString().slice(0,16) : ""}
+                  onChange={function(e){
+                    setSettings(Object.assign({}, settings, { deadlineISO: e.target.value ? new Date(e.target.value).toISOString() : "" }));
+                  }}
+                />
+                <div className="muted">설정하면 학생 화면에 카운트다운 표시, 마감 후 제출 불가</div>
+              </div>
+              <div>
+                <label>제출 후 수정 불가</label>
+                <div className="row">
+                  <input type="checkbox" checked={!!settings.lockAfterSubmit}
+                         onChange={function(e){ setSettings(Object.assign({}, settings, { lockAfterSubmit: e.target.checked })); }} />
+                  <div>활성화</div>
+                </div>
+                <div className="muted">학생 화면에 안내 문구 표시 & 제출 후 재수정 차단</div>
+              </div>
+            </div>
+          </div>
+
+          <div className="grid2" style={{marginTop:12}}>
+            <section className="card" style={{padding:0}}>
+              <div className="section-head"><span>제출 현황</span></div>
+              <div style={{padding:12}}>
+                <table>
+                  <thead><tr><th>번호</th><th>이름(명렬)</th><th>제출</th><th>1/2/3지망</th></tr></thead>
+                  <tbody>
+                    {ROSTER.map(function(r){
+                      var s = submissions[String(r.no)];
+                      return (
+                        <tr key={r.no}>
+                          <td style={{width:60}}>{r.no}</td>
+                          <td style={{width:140}}>{r.name}</td>
+                          <td style={{width:80}}>{s ? "제출" : "미제출"}</td>
+                          <td>{s ? (s.p1 + ". " + labelOf(s.p1) + " / " + s.p2 + ". " + labelOf(s.p2) + " / " + s.p3 + ". " + labelOf(s.p3)) : <span className="muted">-</span>}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+                <div className="muted" style={{marginTop:8}}>미제출 번호: {missingNos.length ? missingNos.join(", ") : "없음"}</div>
+              </div>
+            </section>
+
+            <section className="card" style={{padding:0}}>
+              <div className="section-head">
+                <span>배정</span><div className="muted">모두 제출 후 실행 권장</div>
+              </div>
+              <div className="row" style={{padding:12}}>
+                <button className="btn primary" onClick={runAssignment} disabled={missingNos.length > 0} title={missingNos.length > 0 ? "미제출자 있어 실행 비활성화" : "배정 실행"}>배정 실행</button>
+                <button className="btn" onClick={exportZoneCSV} disabled={!results}>구역별 CSV</button>
+                <button className="btn" onClick={exportStudentCSV} disabled={!results}>학생별 CSV</button>
+              </div>
+
+              {!results ? (
+                <div className="muted" style={{padding:12}}>배정 결과가 없습니다.</div>
+              ) : (
+                <div className="grid2" style={{padding:12}}>
+                  <div className="card" style={{padding:0}}>
+                    <div className="section-head"><span>구역별 결과</span></div>
+                    <div style={{padding:10}}>
+                      <table>
+                        <thead><tr><th>구역</th><th>배정 학생</th></tr></thead>
+                        <tbody>
+                          {ZONES.map(function(z){
+                            var sno = results.byZone[z.id];
+                            var f = ROSTER.find(function(r){ return r.no === sno; });
+                            var nm = f ? f.name : "";
+                            return <tr key={z.id}><td>{z.id}. {z.label}</td><td>{sno ? (sno + "번 " + nm) : "-"}</td></tr>;
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+
+                  <div className="card" style={{padding:0}}>
+                    <div className="section-head"><span>학생별 결과</span></div>
+                    <div style={{padding:10}}>
+                      <table>
+                        <thead><tr><th>학생</th><th>배정 구역</th></tr></thead>
+                        <tbody>
+                          {ROSTER.map(function(r){
+                            var zid = results.byStudent[r.no];
+                            var lbl = labelOf(zid);
+                            return <tr key={r.no}><td>{r.no}번 {r.name}</td><td>{zid ? (zid + ". " + lbl) : "-"}</td></tr>;
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        </div>
+      );
+    }
+
+    // ===== 루트(App) =====
+    function App() {
+      var _useState = React.useState("student"), tab = _useState[0], setTab = _useState[1];
+      var _useState2 = React.useState(getSettings()), settings = _useState2[0], setSettingsState = _useState2[1];
+      React.useEffect(function(){ localStorage.setItem(LS_SETTINGS, JSON.stringify(settings)); }, [settings]);
+      return (
+        <div className="wrap">
+          <div className="row" style={{justifyContent:"space-between", marginBottom:12}}>
+            <h1 style={{margin:0}}>청소구역 지망 배정</h1>
+            <div className="row">
+              <button className={"tab " + (tab==="student" ? "active" : "")} onClick={function(){ setTab("student"); }}>학생 제출</button>
+              <button className={"tab " + (tab==="admin" ? "active" : "")} onClick={function(){ setTab("admin"); }}>관리자</button>
+            </div>
+          </div>
+          {tab === "student"
+            ? <StudentView settings={settings} />
+            : <AdminView settings={settings} setSettings={setSettingsState} />
+          }
+          <div className="muted mt-4">
+            • 번호·이름은 명렬과 일치해야 하며, 1/2/3지망은 서로 달라야 합니다. • 결과는 관리자 화면에서만 확인 가능합니다.
+          </div>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
